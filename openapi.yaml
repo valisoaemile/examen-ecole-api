@@ -1,0 +1,602 @@
+openapi: 3.0.3
+info:
+  title: API École de Formation en Ligne
+  description: Documentation OpenAPI 3.0 complète pour la gestion des étudiants, formateurs, cours, inscriptions, IA et webhooks.
+  version: 1.0.0
+servers:
+  - url: http://localhost:3000/api/v1
+    description: Serveur de développement local
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    Student:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: Andry Rabe
+        email:
+          type: string
+          format: email
+          example: andry@etudiant.mg
+        phone:
+          type: string
+          example: "+261340000101"
+        enrolled_at:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+
+    Instructor:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: Dr. Rakoto Jean
+        email:
+          type: string
+          format: email
+          example: rakoto@ecole.mg
+        specialty:
+          type: string
+          example: Architecture Web & API
+        created_at:
+          type: string
+          format: date-time
+
+    Course:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        title:
+          type: string
+          example: Maîtriser les API REST avec Node.js
+        description:
+          type: string
+          nullable: true
+          example: Apprenez à concevoir des API robustes et sécurisées.
+        price:
+          type: number
+          format: float
+          example: 120.0
+        duration_hours:
+          type: integer
+          example: 24
+        instructor_id:
+          type: integer
+          example: 1
+        created_at:
+          type: string
+          format: date-time
+
+    Enrollment:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        student_id:
+          type: integer
+          example: 1
+        course_id:
+          type: integer
+          example: 1
+        status:
+          type: string
+          enum: [pending, active, completed]
+          example: active
+        payment_status:
+          type: string
+          enum: [unpaid, paid]
+          example: paid
+        created_at:
+          type: string
+          format: date-time
+
+    ErrorResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        message:
+          type: string
+          example: Validation échouée
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+
+paths:
+  /auth/login:
+    post:
+      tags: [Authentification]
+      summary: Connexion utilisateur et obtention du token JWT
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email:
+                  type: string
+                  example: admin@ecole.mg
+                password:
+                  type: string
+                  example: password123
+      responses:
+        '200':
+          description: Connexion réussie
+        '401':
+          description: Identifiants incorrects
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Erreur de validation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /students:
+    get:
+      tags: [Students]
+      summary: Liste paginée des étudiants (avec filtre par nom)
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 1
+        - in: query
+          name: per_page
+          schema:
+            type: integer
+            default: 15
+        - in: query
+          name: name
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Liste des étudiants
+        '401':
+          description: Non authentifié
+    post:
+      tags: [Students]
+      summary: Créer un nouvel étudiant
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email]
+              properties:
+                name:
+                  type: string
+                  example: Hery Rasolofo
+                email:
+                  type: string
+                  example: hery@etudiant.mg
+                phone:
+                  type: string
+                  example: "+261341122334"
+      responses:
+        '201':
+          description: Étudiant créé
+        '401':
+          description: Non authentifié
+        '422':
+          description: Validation échouée
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /students/{id}:
+    get:
+      tags: [Students]
+      summary: Détail d'un étudiant avec ses inscriptions
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Détails de l'étudiant
+        '401':
+          description: Non authentifié
+        '404':
+          description: Étudiant introuvable
+    put:
+      tags: [Students]
+      summary: Modifier un étudiant
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Student'
+      responses:
+        '200':
+          description: Étudiant mis à jour
+        '404':
+          description: Étudiant introuvable
+        '422':
+          description: Validation échouée
+    delete:
+      tags: [Students]
+      summary: Supprimer un étudiant
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '204':
+          description: Étudiant supprimé avec succès
+        '404':
+          description: Étudiant introuvable
+
+  /instructors:
+    get:
+      tags: [Instructors]
+      summary: Liste des formateurs
+      responses:
+        '200':
+          description: Liste des formateurs
+    post:
+      tags: [Instructors]
+      summary: Créer un formateur
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, specialty]
+              properties:
+                name:
+                  type: string
+                  example: Mme. Soa Ravelo
+                email:
+                  type: string
+                  example: soa@ecole.mg
+                specialty:
+                  type: string
+                  example: Cloud & Kubernetes
+      responses:
+        '201':
+          description: Formateur créé
+        '401':
+          description: Non authentifié
+        '422':
+          description: Validation échouée
+
+  /courses:
+    get:
+      tags: [Courses]
+      summary: Liste des cours (filtre par formateur et tri par prix)
+      parameters:
+        - in: query
+          name: instructor_id
+          schema:
+            type: integer
+        - in: query
+          name: sort
+          schema:
+            type: string
+            enum: [price, title, duration_hours]
+        - in: query
+          name: direction
+          schema:
+            type: string
+            enum: [asc, desc]
+        - in: query
+          name: page
+          schema:
+            type: integer
+        - in: query
+          name: per_page
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Liste des cours
+    post:
+      tags: [Courses]
+      summary: Créer un cours
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, price, duration_hours, instructor_id]
+              properties:
+                title:
+                  type: string
+                  example: Docker & Kubernetes
+                description:
+                  type: string
+                price:
+                  type: number
+                  example: 140
+                duration_hours:
+                  type: integer
+                  example: 16
+                instructor_id:
+                  type: integer
+                  example: 1
+      responses:
+        '201':
+          description: Cours créé
+        '401':
+          description: Non authentifié
+        '422':
+          description: Validation échouée
+
+  /courses/{id}:
+    get:
+      tags: [Courses]
+      summary: Détail d'un cours avec formateur et nombre d'inscriptions
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Détail du cours
+        '404':
+          description: Cours introuvable
+    put:
+      tags: [Courses]
+      summary: Modifier un cours
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Course'
+      responses:
+        '200':
+          description: Cours mis à jour
+        '404':
+          description: Cours introuvable
+    delete:
+      tags: [Courses]
+      summary: Supprimer un cours (bloqué en 409 si inscriptions actives)
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '204':
+          description: Cours supprimé
+        '404':
+          description: Cours introuvable
+        '409':
+          description: Conflit - Des inscriptions actives existent
+
+  /courses/{id}/generate-description:
+    post:
+      tags: [IA]
+      summary: Générer une description marketing par IA et la sauvegarder
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Description générée ou récupérée depuis le cache
+        '401':
+          description: Non authentifié
+        '404':
+          description: Cours introuvable
+        '503':
+          description: Fournisseur d'IA indisponible
+
+  /courses/{id}/description:
+    get:
+      tags: [IA]
+      summary: Récupérer la description générée d'un cours
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Description du cours
+        '404':
+          description: Cours ou description introuvable
+
+  /courses/{id}/description/stream:
+    get:
+      tags: [IA]
+      summary: Bonus - Générer et diffuser la description en streaming SSE
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Flux Server-Sent Events (text/event-stream)
+
+  /enrollments:
+    get:
+      tags: [Enrollments]
+      summary: Liste des inscriptions (filtres status et payment_status)
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [pending, active, completed]
+        - in: query
+          name: payment_status
+          schema:
+            type: string
+            enum: [unpaid, paid]
+      responses:
+        '200':
+          description: Liste des inscriptions
+        '401':
+          description: Non authentifié
+    post:
+      tags: [Enrollments]
+      summary: Inscrire un étudiant à un cours
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [student_id, course_id]
+              properties:
+                student_id:
+                  type: integer
+                  example: 3
+                course_id:
+                  type: integer
+                  example: 1
+      responses:
+        '201':
+          description: Inscription créée
+        '404':
+          description: Étudiant ou cours introuvable
+        '409':
+          description: Doublon - Étudiant déjà inscrit à ce cours
+
+  /enrollments/{id}/complete:
+    patch:
+      tags: [Enrollments]
+      summary: Passer le statut d'une inscription à completed
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Inscription marquée comme complétée
+        '404':
+          description: Inscription introuvable
+
+  /webhooks/payment:
+    post:
+      tags: [Webhooks]
+      summary: Réception d'une confirmation de paiement signée HMAC-SHA256
+      parameters:
+        - in: header
+          name: X-Webhook-Signature
+          required: true
+          schema:
+            type: string
+            example: sha256=...
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                event:
+                  type: string
+                  example: payment.succeeded
+                data:
+                  type: object
+                  properties:
+                    enrollment_id:
+                      type: integer
+                      example: 3
+                    amount:
+                      type: integer
+                      example: 5000
+                    currency:
+                      type: string
+                      example: eur
+                    paid_at:
+                      type: string
+                      example: "2026-12-15T10:00:00Z"
+      responses:
+        '200':
+          description: Webhook traité avec succès
+        '401':
+          description: Signature absente ou invalide
+        '404':
+          description: Inscription introuvable
